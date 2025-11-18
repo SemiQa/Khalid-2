@@ -1,0 +1,16 @@
+[project]
+name = "khalid-2"
+version = "0.1.3"
+description = "A machine learning-powered follow camera system."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "roboflow>=1.2.1",
+    "ultralytics>=8.3.168",
+    "flask>=3.0.0",
+    "opencv-python>=4.9.0.80",
+    "chromify>=1.1.9",
+    "torch>=2.0.0",
+    "psutil>=5.9.0",
+    "v4l2-fix>=0.1.0",
+]

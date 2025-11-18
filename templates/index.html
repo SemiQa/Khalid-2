@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>semiQa Khalid-2 - Live Object Detection</title>
+  <link rel="icon" type="image/png" href="https://semiqa.com/logo.png" />
+  <style>
+    :root {
+      --bg-start: #0b0b0b;
+      --bg-end: #131313;
+      --card-bg: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.12);
+      --border-muted: rgba(255, 255, 255, 0.08);
+      --text: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.7);
+      --accent: #ffffff;
+      --shadow: 0 8px 30px rgba(0,0,0,0.35);
+      --radius: 12px;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --info: #3b82f6;
+      --success-bg: rgba(16, 185, 129, 0.1);
+      --warning-bg: rgba(245, 158, 11, 0.1);
+      --danger-bg: rgba(239, 68, 68, 0.1);
+      --info-bg: rgba(59, 130, 246, 0.1);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; padding: 24px; color: var(--text);
+      background: radial-gradient(1200px 800px at 20% 10%, #1e293b55, transparent 60%),
+                  radial-gradient(800px 600px at 90% 30%, #4c1d9550, transparent 60%),
+                  linear-gradient(180deg, var(--bg-start), var(--bg-end));
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    h1, h2 { margin: 0 0 16px; font-weight: 600; letter-spacing: 0.2px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .grid { 
+      display: grid; 
+      grid-template-columns: 1.5fr 1fr; 
+      grid-template-rows: auto 1fr;
+      gap: 16px; 
+      height: calc(100vh - 150px);
+    }
+    @media (max-width: 1100px) { 
+      .grid { 
+        grid-template-columns: 1fr; 
+        grid-template-rows: auto auto auto;
+        height: auto;
+      } 
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: saturate(120%) blur(6px);
+      -webkit-backdrop-filter: saturate(120%) blur(6px);
+    }
+    .card-header { padding: 14px 16px; border-bottom: 1px solid var(--border-muted); }
+    .card-body { padding: 14px 16px; }
+
+    .controls .row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .controls label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 6px; }
+    .controls input[type="text"],
+    .controls input[type="number"] {
+      width: 100%; height: 38px; border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      outline: none; padding: 8px 10px;
+    }
+    .controls input:focus { border-color: rgba(255,255,255,0.3); box-shadow: 0 0 0 3px rgba(255,255,255,0.08) inset; }
+
+  .btn-row { display: flex; gap: 8px; }
+    .btn {
+      appearance: none; cursor: pointer; user-select: none;
+      height: 38px; padding: 0 14px; border-radius: 10px;
+      color: #111; background: #fff; border: 1px solid var(--border);
+      font-weight: 600; letter-spacing: 0.2px;
+      transition: transform 0.05s ease, box-shadow 0.15s ease, background 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 20px rgba(0,0,0,0.25); }
+    .btn:active { transform: translateY(0); }
+    .btn.secondary { background: transparent; color: var(--text); border-color: var(--border); }
+
+    .stream img { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); }
+
+    .stream-placeholder {
+      width: 100%;
+      height: 70vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--card-bg) 0%, rgba(255,255,255,0.05) 100%);
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      text-align: center;
+      gap: 20px;
+      min-height: 400px;
+    }
+    
+    .placeholder-icon {
+      font-size: 64px;
+      opacity: 0.6;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    
+    .placeholder-text {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+    
+    .placeholder-subtitle {
+      font-size: 16px;
+      color: var(--text-muted);
+      max-width: 300px;
+      line-height: 1.5;
+    }
+    
+    .placeholder-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.05); }
+    }
+    
+    .hidden { display: none !important; }
+    
+    /* Help Dialog Styles */
+    .help-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 6px;
+      transition: all 0.2s ease;
+      border: 1px solid var(--text-muted);
+    }
+    
+    .help-icon:hover {
+      color: var(--text);
+      border-color: var(--text);
+      transform: scale(1.1);
+    }
+    
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(4px);
+    }
+    
+    .modal-content {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: saturate(120%) blur(6px);
+      max-width: 500px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      /* Hide scrollbar */
+      scrollbar-width: none; /* Firefox */
+      -ms-overflow-style: none; /* IE and Edge */
+    }
+    
+    .modal-content::-webkit-scrollbar {
+      display: none; /* Chrome, Safari, Opera */
+    }
+    
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .modal-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+      transition: all 0.2s ease;
+    }
+    
+    .modal-close:hover {
+      background: var(--border);
+      color: var(--text);
+    }
+    
+    .modal-body {
+      padding: 20px;
+    }
+    
+    .help-section {
+      margin-bottom: 20px;
+    }
+    
+    .help-section:last-child {
+      margin-bottom: 0;
+    }
+    
+    .help-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .help-examples {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-muted);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    
+    .help-example {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 4px;
+      padding: 2px 0;
+    }
+    
+    .help-example:last-child {
+      margin-bottom: 0;
+    }
+    
+    .help-description {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+    
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .brand-logo {
+      height: 40px;
+      width: auto;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      transition: transform 0.2s ease;
+    }
+    
+    .brand-logo:hover {
+      transform: scale(1.05);
+    }
+    
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    
+    .brand-name {
+      font-size: 22px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 0.5px;
+    }
+    
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    /* Modern Stats Dashboard */
+    .stats-dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+    }
+    
+    .metric-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    
+    .metric-content {
+      flex: 1;
+      min-width: 0;
+    }
+    
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    
+    .metric-value {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    
+    .metric-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    
+    /* Status colors */
+    .status-excellent { 
+      background: var(--success-bg); 
+      color: var(--success); 
+      border-color: var(--success);
+    }
+    .status-good { 
+      background: var(--info-bg); 
+      color: var(--info); 
+      border-color: var(--info);
+    }
+    .status-warning { 
+      background: var(--warning-bg); 
+      color: var(--warning); 
+      border-color: var(--warning);
+    }
+    .status-danger { 
+      background: var(--danger-bg); 
+      color: var(--danger); 
+      border-color: var(--danger);
+    }
+    
+    .status-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-left: 8px;
+    }
+    
+    .detailed-stats {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 16px;
+    }
+    
+    .stat-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-muted);
+    }
+    
+    .stat-item:last-child {
+      border-bottom: none;
+    }
+    
+    .stat-label {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    
+    .stat-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    
+    @media (max-width: 768px) {
+      .stats-dashboard {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .metric-card {
+        padding: 12px;
+      }
+      .metric-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+      }
+      .metric-value {
+        font-size: 16px;
+      }
+      .header {
+        flex-direction: column;
+        gap: 16px;
+        align-items: center;
+      }
+      .brand-name {
+        font-size: 18px;
+      }
+      .brand-subtitle {
+        font-size: 11px;
+      }
+      .header-brand {
+        gap: 12px;
+      }
+      .brand-logo {
+        height: 32px;
+      }
+    }
+
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .title { font-size: 20px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-brand">
+        <img src="https://semiqa.com/logo.png" alt="semiQa Logo" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-name">semiQa Khalid-2</div>
+          <div class="brand-subtitle">Live Object Detection System</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="startStream()">Start</button>
+        <button class="btn secondary" onclick="stopStream()">Stop</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card stream">
+        <div class="card-body">
+          <img id="stream" src="" alt="Video Stream" class="hidden" />
+          <div id="stream-placeholder" class="stream-placeholder">
+            <div class="placeholder-icon">🎥</div>
+            <div class="placeholder-text">Khalid-2 Ready</div>
+            <div class="placeholder-subtitle">
+              Configure your settings and click "Start" to begin live object detection with semiQa AI
+            </div>
+            <div class="placeholder-buttons">
+              <button class="btn" onclick="startStream()">
+                ▶️ Start Live Detection
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card controls">
+        <div class="card-header">Settings</div>
+        <div class="card-body">
+          <div class="row">
+            <div>
+              <label>
+                AI Model
+                <span class="help-icon" onclick="showModelHelp()" title="Select AI model for object detection">?</span>
+              </label>
+              <select id="model_select" style="width: 100%; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text); outline: none; padding: 8px 10px;">
+                <option value="">Loading models...</option>
+              </select>
+            </div>
+            <div>
+              <label>
+                Video Source
+                <span class="help-icon" onclick="showVideoSourceHelp()" title="Show video source examples">?</span>
+              </label>
+              <input id="source" type="text" placeholder="0" title="Camera index (0,1,2...) or video URL" />
+            </div>
+            <div>
+              <label>
+                Frame skip
+                <span class="help-icon" onclick="showFrameSkipHelp()" title="Frame skip performance settings">?</span>
+              </label>
+              <input id="frame_skip" type="number" min="0" value="2" />
+            </div>
+            <div>
+              <label>
+                Resolution width
+                <span class="help-icon" onclick="showResolutionHelp()" title="Resolution and performance impact">?</span>
+              </label>
+              <input id="width" type="number" min="160" value="640" />
+            </div>
+            <div>
+              <label>
+                Resolution height
+                <span class="help-icon" onclick="showResolutionHelp()" title="Resolution and performance impact">?</span>
+              </label>
+              <input id="height" type="number" min="120" value="640" />
+            </div>
+            <div>
+              <label>
+                Target FPS
+                <span class="help-icon" onclick="showFpsHelp()" title="Frame rate and performance">?</span>
+              </label>
+              <input id="fps" type="number" step="1" min="1" value="15" />
+            </div>
+            <div>
+              <label>
+                Confidence
+                <span class="help-icon" onclick="showConfidenceHelp()" title="Detection confidence threshold">?</span>
+              </label>
+              <input id="conf" type="number" step="0.01" min="0" max="1" value="0.4" />
+            </div>
+            <div>
+              <label>
+                IOU
+                <span class="help-icon" onclick="showIouHelp()" title="Intersection over Union threshold">?</span>
+              </label>
+              <input id="iou" type="number" step="0.01" min="0" max="1" value="0.45" />
+            </div>
+            <div>
+              <label>
+                Max detections
+                <span class="help-icon" onclick="showMaxDetHelp()" title="Maximum objects per frame">?</span>
+              </label>
+              <input id="max_det" type="number" min="1" value="50" />
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <button class="btn secondary" onclick="applySettings()">Apply Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card stats" style="grid-column: 1 / -1;">
+        <div class="card-header">
+          📊 Khalid-2 Performance Dashboard
+        </div>
+        <div class="card-body">
+          <div class="stats-dashboard" id="stats-dashboard">
+            <!-- Dynamic stats cards will be populated here -->
+          </div>
+          
+          <div class="detailed-stats" id="detailed-stats-container">
+            <h3 style="margin: 0 0 16px; font-size: 14px; color: var(--text-muted);">Detailed Statistics</h3>
+            <div class="stats-grid" id="detailed-stats">
+              <!-- Detailed stats will be populated here -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video Source Help Modal -->
+  <div id="videoSourceModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'videoSourceModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">📹 Video Source Options</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'videoSourceModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">📹 Camera Devices</div>
+          <div class="help-description">Use camera index numbers for built-in or USB cameras</div>
+          <div class="help-examples">
+            <div class="help-example">0 - Primary camera (usually built-in webcam)</div>
+            <div class="help-example">1 - Secondary camera (USB/external)</div>
+            <div class="help-example">2, 3, 4... - Additional cameras (if available)</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🌐 RTSP Streams</div>
+          <div class="help-description">Network cameras and IP surveillance systems</div>
+          <div class="help-examples">
+            <div class="help-example">rtsp://192.168.1.100:554/stream1</div>
+            <div class="help-example">rtsp://admin:password@192.168.1.100:554/stream</div>
+            <div class="help-example">rtsp://user:pass@camera.local/h264</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🔗 HTTP Streams</div>
+          <div class="help-description">MJPEG and web-based video streams</div>
+          <div class="help-examples">
+            <div class="help-example">http://192.168.1.100:8080/video</div>
+            <div class="help-example">http://admin:password@192.168.1.100/mjpeg.cgi</div>
+            <div class="help-example">http://camera.local/video.mjpeg</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">📁 Local Video Files</div>
+          <div class="help-description">Video files on your computer or network</div>
+          <div class="help-examples">
+            <div class="help-example">/Users/semiqa/Videos/test.mp4</div>
+            <div class="help-example">./videos/sample.avi</div>
+            <div class="help-example">C:\Videos\recording.mov</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🌍 Network URLs</div>
+          <div class="help-description">Direct video file URLs and streaming services</div>
+          <div class="help-examples">
+            <div class="help-example">http://example.com/stream.mp4</div>
+            <div class="help-example">https://cdn.example.com/live/stream.m3u8</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Frame Skip Help Modal -->
+  <div id="frameSkipModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'frameSkipModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">⚡ Frame Skip Settings</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'frameSkipModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">🎯 What is Frame Skip?</div>
+          <div class="help-description">Controls how many frames to skip between AI inference runs. Higher values improve performance but may miss fast-moving objects.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚖️ Performance vs Quality</div>
+          <div class="help-examples">
+            <div class="help-example">0 - Process every frame (highest quality, slowest)</div>
+            <div class="help-example">1 - Skip 1 frame (process every 2nd frame)</div>
+            <div class="help-example">2 - Skip 2 frames (process every 3rd frame) ⭐ Recommended</div>
+            <div class="help-example">3+ - Higher skip (better performance, may miss objects)</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">💡 When to Adjust</div>
+          <div class="help-description">
+            <strong>Increase</strong> if system is slow or freezing<br>
+            <strong>Decrease</strong> if missing fast-moving objects<br>
+            <strong>Keep at 2</strong> for balanced performance
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resolution Help Modal -->
+  <div id="resolutionModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'resolutionModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">📐 Resolution Settings</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'resolutionModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">🎥 Resolution Impact</div>
+          <div class="help-description">Higher resolution provides better detail but requires more processing power and memory.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">📊 Common Resolutions</div>
+          <div class="help-examples">
+            <div class="help-example">320×240 - Very fast, low quality</div>
+            <div class="help-example">640×480 - Balanced performance ⭐ Recommended</div>
+            <div class="help-example">800×600 - Higher quality, slower</div>
+            <div class="help-example">1280×720 - High quality, much slower</div>
+            <div class="help-example">1920×1080 - Highest quality, very slow</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚡ Performance Guidelines</div>
+          <div class="help-description">
+            <strong>Lower resolution</strong> if system freezes or FPS is low<br>
+            <strong>Higher resolution</strong> for better object detection accuracy<br>
+            <strong>4:3 ratio recommended</strong> (640×480, 800×600)
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FPS Help Modal -->
+  <div id="fpsModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'fpsModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">🎬 Target FPS Settings</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'fpsModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">📺 What is Target FPS?</div>
+          <div class="help-description">Sets the maximum frames per second for video output. Higher FPS provides smoother video but requires more processing power.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎯 FPS Recommendations</div>
+          <div class="help-examples">
+            <div class="help-example">10 FPS - Very conservative, lowest CPU usage</div>
+            <div class="help-example">15 FPS - Balanced performance ⭐ Recommended</div>
+            <div class="help-example">24 FPS - Cinematic quality</div>
+            <div class="help-example">30 FPS - Smooth video, higher CPU usage</div>
+            <div class="help-example">60 FPS - Very smooth, high performance needed</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚙️ Impact on System</div>
+          <div class="help-description">
+            <strong>Lower FPS</strong> reduces CPU/GPU load and prevents freezing<br>
+            <strong>Higher FPS</strong> provides smoother video but may cause lag<br>
+            <strong>Actual FPS</strong> may be lower than target if system is overloaded
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confidence Help Modal -->
+  <div id="confidenceModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'confidenceModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">🎯 Confidence Threshold</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'confidenceModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">🤖 What is Confidence?</div>
+          <div class="help-description">The AI's certainty level (0-1) that a detected object is correct. Higher values reduce false positives but may miss some objects.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚖️ Threshold Settings</div>
+          <div class="help-examples">
+            <div class="help-example">0.1-0.3 - Low threshold (detects more, more false positives)</div>
+            <div class="help-example">0.4-0.5 - Balanced detection ⭐ Recommended</div>
+            <div class="help-example">0.6-0.7 - High threshold (fewer detections, more accurate)</div>
+            <div class="help-example">0.8+ - Very strict (only very confident detections)</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎛️ When to Adjust</div>
+          <div class="help-description">
+            <strong>Decrease</strong> if missing obvious objects<br>
+            <strong>Increase</strong> if too many false detections<br>
+            <strong>0.4-0.5</strong> works well for most scenarios
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IOU Help Modal -->
+  <div id="iouModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'iouModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">🔗 IOU Threshold</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'iouModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">📐 What is IOU?</div>
+          <div class="help-description">Intersection over Union (IOU) removes duplicate detections of the same object. It measures overlap between detection boxes.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎯 How It Works</div>
+          <div class="help-description">When multiple boxes detect the same object, IOU keeps the best one and removes overlapping duplicates based on the threshold.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚙️ Threshold Settings</div>
+          <div class="help-examples">
+            <div class="help-example">0.3 - Aggressive duplicate removal</div>
+            <div class="help-example">0.45 - Standard setting ⭐ Recommended</div>
+            <div class="help-example">0.6 - Conservative removal</div>
+            <div class="help-example">0.8+ - Minimal duplicate removal</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎛️ When to Adjust</div>
+          <div class="help-description">
+            <strong>Decrease</strong> if seeing multiple boxes on same object<br>
+            <strong>Increase</strong> if nearby objects are being merged<br>
+            <strong>0.45</strong> works well for most scenarios
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Max Detections Help Modal -->
+  <div id="maxDetModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'maxDetModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">🔢 Max Detections</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'maxDetModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">📊 What is Max Detections?</div>
+          <div class="help-description">Limits the maximum number of objects that can be detected in a single frame. Helps control performance and prevents overload.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">⚡ Performance Impact</div>
+          <div class="help-description">Lower limits improve performance but may miss objects in crowded scenes. Higher limits detect more objects but use more resources.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎯 Recommended Values</div>
+          <div class="help-examples">
+            <div class="help-example">10-20 - Single object tracking</div>
+            <div class="help-example">50 - Balanced performance ⭐ Recommended</div>
+            <div class="help-example">100 - Multiple objects detection</div>
+            <div class="help-example">300+ - Crowded scenes (higher CPU usage)</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎛️ When to Adjust</div>
+          <div class="help-description">
+            <strong>Decrease</strong> for better performance with fewer objects<br>
+            <strong>Increase</strong> for crowded scenes with many objects<br>
+            <strong>Monitor performance</strong> - higher values may cause lag
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Model Selection Help Modal -->
+  <div id="modelModal" class="modal-overlay hidden" onclick="hideHelpModal(event, 'modelModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title">🤖 AI Model Selection</div>
+        <button class="modal-close" onclick="hideHelpModal(null, 'modelModal')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-section">
+          <div class="help-title">🧠 What are AI Models?</div>
+          <div class="help-description">Different trained models for object detection. Each model has different performance characteristics and accuracy levels.</div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🚀 Model Types</div>
+          <div class="help-examples">
+            <div class="help-example">📦 .pt files - PyTorch models (universal compatibility)</div>
+            <div class="help-example">⚡ .engine files - TensorRT optimized (faster on GPU) ⭐ Recommended</div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🎯 Performance</div>
+          <div class="help-description">
+            <strong>TensorRT (.engine)</strong> files are optimized for your specific GPU and provide the best performance.<br>
+            <strong>PyTorch (.pt)</strong> files are more compatible but slower.<br>
+            The system automatically prioritizes .engine files when available.
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-title">🔄 Switching Models</div>
+          <div class="help-description">
+            When you select a different model, the system will automatically stop processing, reload the new model, and restart if it was running.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Load available models on page load
+    async function loadModels() {
+      console.log('Loading models...');
+      const select = document.getElementById('model_select');
+      
+      if (!select) {
+        console.error('Model select element not found!');
+        return;
+      }
+      
+      try {
+        console.log('Fetching models from /models endpoint...');
+        const res = await fetch('/models');
+        console.log('Models response status:', res.status);
+        
+        const data = await res.json();
+        console.log('Models data:', data);
+        
+        if (data.ok && data.models && data.models.length > 0) {
+          console.log('Found', data.models.length, 'models');
+          select.innerHTML = '';
+          
+          data.models.forEach((model, index) => {
+            console.log(`Adding model ${index + 1}:`, model.name);
+            const option = document.createElement('option');
+            option.value = model.path;
+            
+            // Create a descriptive label
+            const typeIcon = model.extension === '.engine' ? '⚡' : '📦';
+            const sizeText = model.size_mb < 1 ? `${(model.size_mb * 1024).toFixed(0)}KB` : `${model.size_mb.toFixed(1)}MB`;
+            option.textContent = `${typeIcon} ${model.name} (${sizeText})`;
+            
+            // Mark current model as selected
+            if (model.path === data.current_model) {
+              option.selected = true;
+              console.log('Selected current model:', model.name);
+            }
+            
+            select.appendChild(option);
+          });
+          
+          console.log('Models loaded successfully');
+        } else {
+          console.log('No models found or error in response:', data);
+          select.innerHTML = '<option value="">No models found</option>';
+        }
+        
+        // Add change event listener (always add it, even if no models)
+        // Remove any existing listeners first
+        select.removeEventListener('change', changeModel);
+        select.addEventListener('change', changeModel);
+        console.log('Model change event listener attached');
+        
+      } catch (error) {
+        console.error('Failed to load models:', error);
+        select.innerHTML = '<option value="">Error loading models</option>';
+      }
+    }
+    
+    // Change the selected model
+    async function changeModel() {
+      const select = document.getElementById('model_select');
+      const modelPath = select.value;
+      
+      if (!modelPath) return;
+      
+      try {
+        const res = await fetch('/models/select', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model_path: modelPath })
+        });
+        const data = await res.json();
+        
+        if (data.ok) {
+          // Show success message
+          const modelName = modelPath.split('/').pop();
+          console.log(`Model changed to: ${modelName}`);
+          
+          // If the system was restarted, update the video feed
+          if (data.restarted) {
+            document.getElementById('stream').src = '/video_feed?ts=' + Date.now();
+          }
+        } else {
+          alert('Failed to change model: ' + data.error);
+          // Reload models to reset selection
+          loadModels();
+        }
+      } catch (error) {
+        console.error('Failed to change model:', error);
+        alert('Failed to change model: ' + error.message);
+        loadModels();
+      }
+    }
+
+    // Editing guards for laser inputs
+    function bindEditingGuard(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('focus', () => { el.dataset.userEditing = '1'; });
+      el.addEventListener('blur', () => { delete el.dataset.userEditing; });
+      el.addEventListener('input', () => { el.dataset.dirty = '1'; });
+    }
+
+    function isEditing(el) {
+      return document.activeElement === el || el?.dataset?.userEditing === '1' || el?.dataset?.dirty === '1';
+    }
+
+    function safeSetValue(id, val, isCheckbox = false) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (isEditing(el)) return;
+      if (isCheckbox) {
+        const v = Boolean(val);
+        if (el.checked !== v) el.checked = v;
+      } else {
+        const v = String(val);
+        if (el.value !== v) el.value = v;
+      }
+    }
+    function getStatusClass(value, thresholds) {
+      if (value >= thresholds.excellent) return 'status-excellent';
+      if (value >= thresholds.good) return 'status-good';
+      if (value >= thresholds.warning) return 'status-warning';
+      return 'status-danger';
+    }
+
+    function formatUptime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      if (hours > 0) return `${hours}h ${minutes}m`;
+      return `${minutes}m ${Math.floor(seconds % 60)}s`;
+    }
+
+    function createMetricCard(icon, label, value, subtitle, statusClass) {
+      return `
+        <div class="metric-card">
+          <div class="metric-icon ${statusClass}">${icon}</div>
+          <div class="metric-content">
+            <div class="metric-label">${label}</div>
+            <div class="metric-value">${value}</div>
+            ${subtitle ? `<div class="metric-subtitle">${subtitle}</div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    async function refreshStats() {
+      try {
+        const res = await fetch('/stats');
+        const s = await res.json();
+        
+        // Check if required DOM elements exist
+        const streamEl = document.getElementById('stream');
+        const placeholderEl = document.getElementById('stream-placeholder');
+        const dashboardEl = document.getElementById('stats-dashboard');
+        const detailedStatsEl = document.getElementById('detailed-stats-container');
+        
+        if (!streamEl || !placeholderEl || !dashboardEl || !detailedStatsEl) {
+          console.warn('Some DOM elements not found, skipping stats update');
+          return;
+        }
+        
+        if (!s.is_running) {
+          streamEl.classList.add('hidden');
+          placeholderEl.classList.remove('hidden');
+          detailedStatsEl.classList.add('hidden');
+          
+          dashboardEl.innerHTML = `
+            <div class="metric-card">
+              <div class="metric-icon status-warning">⏸️</div>
+              <div class="metric-content">
+                <div class="metric-label">System Status</div>
+                <div class="metric-value">Stopped</div>
+                <div class="metric-subtitle">Click Start to begin detection</div>
+              </div>
+            </div>
+          `;
+          return;
+        }
+        
+        // System is running
+        streamEl.classList.remove('hidden');
+        placeholderEl.classList.add('hidden');
+        detailedStatsEl.classList.remove('hidden');
+
+        const uptime = s.started_at_unix ? Date.now() / 1000 - s.started_at_unix : 0;
+        
+        // Performance thresholds
+        const fpsStatus = getStatusClass(s.output_fps, { excellent: 25, good: 15, warning: 10 });
+        const inferenceStatus = getStatusClass(100 - (s.avg_inference_ms || 0), { excellent: 80, good: 60, warning: 40 });
+        const captureStatus = getStatusClass(s.capture_fps, { excellent: 25, good: 15, warning: 10 });
+        
+        // Main metrics dashboard
+        const dashboard = [
+          createMetricCard('🎯', 'Output FPS', `${s.output_fps?.toFixed(1) || '0.0'}`, `Target: ${s.target_fps || 30}`, fpsStatus),
+          createMetricCard('⚡', 'Inference', `${s.avg_inference_ms?.toFixed(1) || '0.0'}ms`, 'Average processing time', inferenceStatus),
+          createMetricCard('📹', 'Capture FPS', `${s.capture_fps?.toFixed(1) || '0.0'}`, 'Camera frame rate', captureStatus),
+          createMetricCard('👁️', 'Objects Detected', `${s.total_objects_detected || 0}`, `Last frame: ${s.last_frame_objects || 0}`, 'status-good'),
+          createMetricCard('🖼️', 'Frames Processed', `${s.frames_processed || 0}`, 'AI inference completed', 'status-info'),
+          createMetricCard('⏱️', 'Uptime', formatUptime(uptime), 'System running time', 'status-good')
+        ];
+        
+        dashboardEl.innerHTML = dashboard.join('');
+        
+        // Detailed statistics
+        const detailedStats = [
+          { label: 'Resolution', value: `${s.resolution?.[0] || 0}×${s.resolution?.[1] || 0}` },
+          { label: 'Total Objects Detected', value: (s.total_objects_detected || 0).toLocaleString() },
+          { label: 'Last Frame Objects', value: s.last_frame_objects || 0 },
+          { label: 'Frames Captured', value: (s.frames_captured || 0).toLocaleString() },
+          { label: 'Frames Processed', value: (s.frames_processed || 0).toLocaleString() },
+          { label: 'Frames Skipped', value: (s.frames_skipped || 0).toLocaleString() },
+          { label: 'Buffer Drops', value: (s.frames_buffer_dropped || 0).toLocaleString() },
+          { label: 'Frames Dropped', value: (s.frames_dropped || 0).toLocaleString() },
+          { label: 'Confidence Threshold', value: `${((s.confidence_threshold || 0) * 100).toFixed(0)}%` },
+          { label: 'IOU Threshold', value: `${((s.iou_threshold || 0) * 100).toFixed(0)}%` },
+          { label: 'Max Detections', value: s.max_detections || 0 },
+          { label: 'Buffer Size', value: s.buffer_size || 'N/A' },
+          { label: 'Frame Queue', value: `${s.frame_queue_size || 0}/${s.buffer_size || 0}` },
+          { label: 'Last Inference', value: `${s.last_inference_ms?.toFixed(1) || '0.0'}ms` }
+        ];
+        
+        const detailedStatsContainer = document.getElementById('detailed-stats');
+        if (detailedStatsContainer) {
+          detailedStatsContainer.innerHTML = detailedStats.map(stat => `
+            <div class="stat-item">
+              <span class="stat-label">${stat.label}</span>
+              <span class="stat-value">${stat.value}</span>
+            </div>
+          `).join('');
+        }
+        
+      } catch (e) { 
+        console.error('Error in refreshStats:', e);
+        
+        const streamEl = document.getElementById('stream');
+        const placeholderEl = document.getElementById('stream-placeholder');
+        const dashboardEl = document.getElementById('stats-dashboard');
+        const detailedStatsEl = document.getElementById('detailed-stats-container');
+        
+        // Only update elements if they exist
+        if (streamEl) streamEl.classList.add('hidden');
+        if (placeholderEl) placeholderEl.classList.remove('hidden');
+        if (detailedStatsEl) detailedStatsEl.classList.add('hidden');
+        
+        if (dashboardEl) {
+          dashboardEl.innerHTML = `
+            <div class="metric-card">
+              <div class="metric-icon status-danger">❌</div>
+              <div class="metric-content">
+                <div class="metric-label">Connection Error</div>
+                <div class="metric-value">Failed</div>
+                <div class="metric-subtitle">Unable to fetch stats</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+    }
+    
+    // Helpers to read and normalize input values
+    function readInt(id, fallback) {
+      const el = document.getElementById(id);
+      if (!el) return fallback;
+      const v = parseInt(el.value, 10);
+      return Number.isFinite(v) ? v : fallback;
+    }
+    function readFloat(id, fallback) {
+      const el = document.getElementById(id);
+      if (!el) return fallback;
+      const v = parseFloat(el.value);
+      return Number.isFinite(v) ? v : fallback;
+    }
+    function readText(id, fallback) {
+      const el = document.getElementById(id);
+      if (!el) return fallback;
+      const v = (el.value ?? '').trim();
+      return v === '' ? fallback : v;
+    }
+    
+    // Start/Stop/Settings
+    async function startStream() {
+      try {
+        // If a model is selected and differs from current, let backend switch it
+        const modelSelect = document.getElementById('model_select');
+        const modelPath = modelSelect?.value;
+        if (modelPath) {
+          try {
+            await fetch('/models/select', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ model_path: modelPath })
+            });
+          } catch (_) { /* non-fatal */ }
+        }
+
+        const payload = {
+          source: readText('source', '0'),
+          frame_skip: readInt('frame_skip', 2),
+          resolution_width: readInt('width', 640),
+          resolution_height: readInt('height', 640),
+          target_fps: readFloat('fps', 15),
+          confidence_threshold: readFloat('conf', 0.4),
+          iou_threshold: readFloat('iou', 0.45),
+          max_detections: readInt('max_det', 50)
+        };
+
+        const res = await fetch('/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Start failed');
+
+        // Show stream and kick the image to re-connect
+        const img = document.getElementById('stream');
+        const placeholder = document.getElementById('stream-placeholder');
+        if (img) {
+          img.src = '/video_feed?ts=' + Date.now();
+          img.classList.remove('hidden');
+        }
+        if (placeholder) placeholder.classList.add('hidden');
+
+        // Nudge stats immediately
+        refreshStats();
+      } catch (e) {
+        alert('Failed to start: ' + e.message);
+      }
+    }
+
+    async function stopStream() {
+      try {
+        const res = await fetch('/stop', { method: 'POST' });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Stop failed');
+
+        const img = document.getElementById('stream');
+        const placeholder = document.getElementById('stream-placeholder');
+        if (img) {
+          // Clear src to stop the long-poll request
+          img.src = '';
+          img.classList.add('hidden');
+        }
+        if (placeholder) placeholder.classList.remove('hidden');
+
+        refreshStats();
+      } catch (e) {
+        alert('Failed to stop: ' + e.message);
+      }
+    }
+
+    async function applySettings() {
+      try {
+        const payload = {
+          frame_skip: readInt('frame_skip', 2),
+          resolution_width: readInt('width', 640),
+          resolution_height: readInt('height', 640),
+          target_fps: readFloat('fps', 15),
+          confidence_threshold: readFloat('conf', 0.4),
+          iou_threshold: readFloat('iou', 0.45),
+          max_detections: readInt('max_det', 50)
+        };
+        const srcVal = document.getElementById('source')?.value?.trim();
+        if (srcVal !== undefined && srcVal !== '') payload.source = srcVal;
+
+        const res = await fetch('/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Settings update failed');
+
+        refreshStats();
+      } catch (e) {
+        alert('Failed to apply settings: ' + e.message);
+      }
+    }
+    
+    // Help Modal Functions
+    function showVideoSourceHelp() {
+      showHelpModal('videoSourceModal');
+    }
+    
+    function showFrameSkipHelp() {
+      showHelpModal('frameSkipModal');
+    }
+    
+    function showResolutionHelp() {
+      showHelpModal('resolutionModal');
+    }
+    
+    function showFpsHelp() {
+      showHelpModal('fpsModal');
+    }
+    
+    function showConfidenceHelp() {
+      showHelpModal('confidenceModal');
+    }
+    
+    function showIouHelp() {
+      showHelpModal('iouModal');
+    }
+    
+    function showMaxDetHelp() {
+      showHelpModal('maxDetModal');
+    }
+    
+    function showModelHelp() {
+      showHelpModal('modelModal');
+    }
+    
+    function showHelpModal(modalId) {
+      // Hide any currently open modals first
+      hideAllHelpModals();
+      document.getElementById(modalId).classList.remove('hidden');
+      document.body.style.overflow = 'hidden'; // Prevent background scrolling
+    }
+    
+    function hideHelpModal(event, modalId) {
+      // Hide modal when clicking overlay, close button, or called without event
+      if (!event || event.target.classList.contains('modal-overlay') || event.target.classList.contains('modal-close') || event.currentTarget === event.target) {
+        document.getElementById(modalId).classList.add('hidden');
+        document.body.style.overflow = ''; // Restore scrolling
+      }
+    }
+    
+    function hideAllHelpModals() {
+      const modals = ['videoSourceModal', 'frameSkipModal', 'resolutionModal', 'fpsModal', 'confidenceModal', 'iouModal', 'maxDetModal', 'modelModal'];
+      modals.forEach(modalId => {
+        document.getElementById(modalId).classList.add('hidden');
+      });
+      document.body.style.overflow = ''; // Restore scrolling
+    }
+    
+    // Close all modals with Escape key
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        hideAllHelpModals();
+      }
+    });
+    
+    let statsInterval;
+    
+    window.onload = function() {
+      console.log('Page loaded, initializing...');
+      
+      // Load models first
+      loadModels();
+      
+      // Start stats refresh after a short delay to ensure everything is ready
+      setTimeout(() => {
+        refreshStats();
+        // Start the interval timer
+        statsInterval = setInterval(() => { refreshStats(); }, 1200);
+        console.log('Stats refresh started');
+      }, 100);
+      // If backend auto-started, immediately show stream
+      fetch('/stats').then(r => r.json()).then(s => {
+        if (s && s.is_running) {
+          const img = document.getElementById('stream');
+          const placeholder = document.getElementById('stream-placeholder');
+          if (img) {
+            img.src = '/video_feed?ts=' + Date.now();
+            img.classList.remove('hidden');
+          }
+          if (placeholder) placeholder.classList.add('hidden');
+        }
+      }).catch(() => {/* ignore */});
+    };
+  </script>
+</body>
+</html>

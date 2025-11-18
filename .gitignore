@@ -1,0 +1,6 @@
+/military-1/*
+/runs
+/.vscode
+/.venv
+uv.lock
+.DS_Store
