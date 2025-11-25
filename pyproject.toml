@@ -13,4 +13,5 @@ dependencies = [
     "torch>=2.0.0",
     "psutil>=5.9.0",
     "v4l2-fix>=0.1.0",
+    "pyserial>=3.5",
 ]

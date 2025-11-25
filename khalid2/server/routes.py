@@ -52,6 +52,7 @@ def start() -> Response:
             "half_precision",
             "tensorrt_workspace",
             "device",
+            "enable_laser",
         }
     }
     settings_update["source"] = src
@@ -98,7 +99,7 @@ def settings() -> Response:
                 normalized[k] = float(v)
             except Exception:
                 continue
-        elif k in {"adaptive_quality", "use_tensorrt", "half_precision"}:
+        elif k in {"adaptive_quality", "use_tensorrt", "half_precision", "enable_laser"}:
             normalized[k] = bool(v)
         elif k == "device":
             normalized[k] = str(v)

@@ -577,6 +577,16 @@
               </label>
               <input id="max_det" type="number" min="1" value="50" />
             </div>
+            <div>
+              <label>
+                Laser Tracking
+                <span class="help-icon" title="Enable/Disable Laser Tracking">?</span>
+              </label>
+              <div style="display: flex; align-items: center; height: 38px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;">
+                <input id="enable_laser" type="checkbox" style="width: 18px; height: 18px; margin: 0; cursor: pointer;" />
+                <span style="margin-left: 10px; font-size: 13px; color: var(--text);">Enable Tracking</span>
+              </div>
+            </div>
           </div>
           <div style="margin-top:12px;">
             <button class="btn secondary" onclick="applySettings()">Apply Settings</button>
@@ -1121,16 +1131,22 @@
         const captureStatus = getStatusClass(s.capture_fps, { excellent: 25, good: 15, warning: 10 });
         
         // Main metrics dashboard
+        const laserStatus = s.laser_connected ? (s.laser_enabled ? 'Active' : 'Standby') : 'Offline';
+        const laserClass = s.laser_connected ? (s.laser_enabled ? 'status-good' : 'status-warning') : 'status-danger';
+
         const dashboard = [
           createMetricCard('🎯', 'Output FPS', `${s.output_fps?.toFixed(1) || '0.0'}`, `Target: ${s.target_fps || 30}`, fpsStatus),
           createMetricCard('⚡', 'Inference', `${s.avg_inference_ms?.toFixed(1) || '0.0'}ms`, 'Average processing time', inferenceStatus),
           createMetricCard('📹', 'Capture FPS', `${s.capture_fps?.toFixed(1) || '0.0'}`, 'Camera frame rate', captureStatus),
           createMetricCard('👁️', 'Objects Detected', `${s.total_objects_detected || 0}`, `Last frame: ${s.last_frame_objects || 0}`, 'status-good'),
-          createMetricCard('🖼️', 'Frames Processed', `${s.frames_processed || 0}`, 'AI inference completed', 'status-info'),
+          createMetricCard('🔦', 'Laser Status', laserStatus, s.laser_connected ? 'Hardware Ready' : 'No device found', laserClass),
           createMetricCard('⏱️', 'Uptime', formatUptime(uptime), 'System running time', 'status-good')
         ];
         
         dashboardEl.innerHTML = dashboard.join('');
+
+        // Update laser checkbox if not user editing
+        safeSetValue('enable_laser', s.enable_laser, true);
         
         // Detailed statistics
         const detailedStats = [
@@ -1232,7 +1248,8 @@
           target_fps: readFloat('fps', 15),
           confidence_threshold: readFloat('conf', 0.4),
           iou_threshold: readFloat('iou', 0.45),
-          max_detections: readInt('max_det', 50)
+          max_detections: readInt('max_det', 50),
+          enable_laser: document.getElementById('enable_laser').checked
         };
 
         const res = await fetch('/start', {
@@ -1289,7 +1306,8 @@
           target_fps: readFloat('fps', 15),
           confidence_threshold: readFloat('conf', 0.4),
           iou_threshold: readFloat('iou', 0.45),
-          max_detections: readInt('max_det', 50)
+          max_detections: readInt('max_det', 50),
+          enable_laser: document.getElementById('enable_laser').checked
         };
         const srcVal = document.getElementById('source')?.value?.trim();
         if (srcVal !== undefined && srcVal !== '') payload.source = srcVal;

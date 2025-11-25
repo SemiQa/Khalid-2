@@ -16,6 +16,7 @@ import psutil
 import torch
 
 from khalid2.hardware.cameras import V4L2_AVAILABLE, configure_v4l2_camera, get_best_camera_source
+from khalid2.hardware.laser_controller import LaserController
 from khalid2.system.devices import detect_device, optimize_jetson_performance
 
 
@@ -35,6 +36,7 @@ class ModelSettings:
     tensorrt_workspace: int = 1
     half_precision: bool = True
     device: str = "auto"
+    enable_laser: bool = False
 
 
 @dataclass
@@ -56,6 +58,8 @@ class RuntimeStats:
     resolution: Tuple[int, int] = (0, 0)
     memory_usage_mb: float = 0.0
     cpu_usage_percent: float = 0.0
+    laser_connected: bool = False
+    laser_enabled: bool = False
 
 
 class PerformanceMonitor:
@@ -95,6 +99,12 @@ class OptimizedVideoProcessor:
         if "jetson" in self.device or torch.cuda.is_available():
             optimize_jetson_performance()
 
+        self.laser = LaserController.auto_detect()
+        if self.laser:
+            print(f"[INFO] Laser controller detected on {self.laser._cfg.port}")
+        else:
+            print("[WARNING] No laser controller detected")
+
         self._settings_lock = threading.RLock()
         self._stop_event = threading.Event()
         self._capture_thread: Optional[threading.Thread] = None
@@ -124,6 +134,16 @@ class OptimizedVideoProcessor:
     def start(self) -> None:
         if self.is_running():
             return
+        
+        # Ensure laser is enabled if settings say so
+        if self.laser:
+            if self.settings.enable_laser:
+                 try:
+                     self.laser.enable()
+                 except Exception as e:
+                     print(f"[ERROR] Could not enable laser: {e}")
+            else:
+                self.laser.disable()
 
         self._stop_event.clear()
         self._capture_thread = threading.Thread(target=self._capture_loop, name="CaptureThread", daemon=True)
@@ -150,6 +170,9 @@ class OptimizedVideoProcessor:
             self._capture_thread.join(timeout=1.0)
         if self._inference_thread:
             self._inference_thread.join(timeout=1.0)
+        
+        if self.laser:
+            self.laser.disable()
 
         self._capture_thread = None
         self._inference_thread = None
@@ -182,6 +205,16 @@ class OptimizedVideoProcessor:
             for key, value in partial.items():
                 if hasattr(self.settings, key):
                     setattr(self.settings, key, value)
+            
+            # Handle laser state change on the fly
+            if "enable_laser" in partial and self.laser:
+                if self.settings.enable_laser:
+                    try:
+                        self.laser.enable()
+                    except Exception as e:
+                        print(f"[ERROR] Could not enable laser: {e}")
+                else:
+                    self.laser.disable()
 
     def get_settings(self) -> ModelSettings:
         with self._settings_lock:
@@ -190,6 +223,12 @@ class OptimizedVideoProcessor:
     def get_stats(self) -> Dict[str, Any]:
         with self._stats_lock:
             stats = asdict(self._stats)
+            if self.laser:
+                stats["laser_connected"] = True
+                stats["laser_enabled"] = self.laser.enabled
+            else:
+                stats["laser_connected"] = False
+                stats["laser_enabled"] = False
 
         with self._settings_lock:
             stats.update(
@@ -202,6 +241,7 @@ class OptimizedVideoProcessor:
                     "buffer_size": self.settings.buffer_size,
                     "frame_queue_size": self._frame_queue.qsize(),
                     "result_queue_size": self._result_queue.qsize(),
+                    "enable_laser": self.settings.enable_laser,
                 }
             )
         return stats
@@ -491,6 +531,12 @@ class OptimizedVideoProcessor:
             self._last_detections = detections
 
             detection_count = len(detections)
+
+            if self.laser and self.settings.enable_laser and detections:
+                best_det = max(detections, key=lambda d: d["conf"])
+                cx, cy = best_det["center"]
+                self.laser.aim(cx, cy, target_width, target_height)
+
             with self._stats_lock:
                 self._stats.total_objects_detected += detection_count
                 self._stats.last_frame_objects = detection_count
