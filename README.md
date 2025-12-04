@@ -54,6 +54,24 @@ From the dashboard, you can:
 *   **Select Model** to change what the system is looking for (e.g., `drone.pt` or `everyday_objects.pt`).
 *   **Adjust Settings** like confidence thresholds and video quality.
 
+## Hardware (Optional)
+
+Khalid-2 works with standard USB webcams as well as V4L2/CSI cameras on embedded devices like NVIDIA Jetson. Ensure your camera is connected and recognized by the system.
+
+We used reComputer J4011 - Nvidia Jetson Orin NX, Arduino for controlling the servos and Arducam as our camera.
+
+1- Connect to the reComputer J4011 via SSH or terminal.
+2- Make sure the camera is connected to the CSI port.
+3- Install necessary drivers for the camera if required [Arducam documentation](https://docs.arducam.com/Nvidia-Jetson-Camera/Jetvariety-Camera/Quick-Start-Guide/#special-guide-for-arducam-new-ar0234)
+4- Test the camera using `v4l2-ctl` or similar tools to ensure it's working.
+5- Install and configure Khalid-2 as per the installation instructions above.
+6- Run the application and see the live feed from the CSI camera in the web interface.
+If everything works until now and you can see the camera feed with object detection, you are ready to connect the Arduino for laser tracking.
+7- Connect the Arduino to the your computer via USB.
+8- Install the Arduino IDE and upload the `laser_tracking.ino` sketch from the `arduino/` directory to your Arduino board.
+9- Make the cable connections between the Arduino and the servos as per the comments in the `laser_tracking.ino` sketch.
+10- Start the Khalid-2 application again and enable "Laser Tracking" from the web interface settings.
+
 ## Laser Tracking
 
 Khalid-2 supports a pan/tilt laser turret (via Arduino/Serial) to physically track detected objects.
